@@ -119,7 +119,7 @@ export default class AgentQuota extends View {
         // One window needs no name: there's nothing to tell it from.
         .when(windows.length > 1 && w.short !== "", (e) => e.child(div().text_size(12).text_color(t.dim).child(w.short))));
     });
-    return h_flex().id(`aq-${p.id}`).h(24).px(12).gap(9).items_center().flex_none().rounded_full().bg(t.raised)
+    return h_flex().id(`aq-${p.id}`).h(22).px(12).gap(9).items_center().flex_none().rounded_full().bg(t.raised)
       .opacity(view.stale ? 0.6 : 1)
       .child(icon(p, 16, t))
       .when(view.stale, (e) => e.child(div().size(6).rounded_full().bg(color("hot"))))
