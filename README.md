@@ -4,6 +4,8 @@ A herdr mod that shows how much of your AI plan limits you've used: Claude, Code
 
 Hover over the pill in the status bar to see every limit and when it resets.
 
+![Agent Quota's pill in herdr's status bar, showing GitHub Copilot at 35%](docs/usage-bar.png)
+
 ## Install
 
 ```sh
