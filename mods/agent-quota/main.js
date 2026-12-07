@@ -18,9 +18,9 @@ const FORCED = "agent-quota.forced";     // when Refresh last ran, for its coold
 const TICK = 30 * 1000;                  // ms between checks for a stale reading
 const HELPER_TIMEOUT = 45 * 1000;        // ms
 const COOLDOWN = 20;                     // s between Refresh presses
-const CARD_W = 400;
-const CARD_BAR_W = 112;
-const PILL_BAR_W = 42;
+const CARD_W = 440;
+const CARD_BAR_W = 128;
+const PILL_BAR_W = 52;
 
 // GitHub's green, amber and red: brighter than most themes' pastels.
 const COLORS = {
@@ -41,9 +41,9 @@ function icon(p, size, t) {
 // A thin bar; `tick` (0-1) marks how much of the window has passed.
 function meter(width, w, tick, t) {
   const fill = Math.round((width * w.used) / 100);
-  return div().relative().w(width).h(6).rounded_full().bg(t.border).flex_none()
-    .child(div().absolute().left(0).top(0).h(6).rounded_full().w(w.used > 0 ? Math.max(6, fill) : 0).bg(color(level(w.used))))
-    .when(tick != null, (e) => e.child(div().absolute().top(-2).left(Math.round(width * tick)).w(1).h(10).bg(t.foreground).opacity(0.55)));
+  return div().relative().w(width).h(5).rounded_full().bg(t.border).flex_none()
+    .child(div().absolute().left(0).top(0).h(5).rounded_full().w(w.used > 0 ? Math.max(5, fill) : 0).bg(color(level(w.used))))
+    .when(tick != null, (e) => e.child(div().absolute().top(-2).left(Math.round(width * tick)).w(1).h(9).bg(t.foreground).opacity(0.55)));
 }
 
 export default class AgentQuota extends View {
@@ -119,7 +119,7 @@ export default class AgentQuota extends View {
         // One window needs no name: there's nothing to tell it from.
         .when(windows.length > 1 && w.short !== "", (e) => e.child(div().text_size(12).text_color(t.dim).child(w.short))));
     });
-    return h_flex().id(`aq-${p.id}`).h(26).px(10).gap(8).items_center().flex_none().rounded_full().bg(t.raised)
+    return h_flex().id(`aq-${p.id}`).h(24).px(12).gap(9).items_center().flex_none().rounded_full().bg(t.raised)
       .opacity(view.stale ? 0.6 : 1)
       .child(icon(p, 16, t))
       .when(view.stale, (e) => e.child(div().size(6).rounded_full().bg(color("hot"))))
@@ -129,7 +129,7 @@ export default class AgentQuota extends View {
 
   // Rough width of the pills, to drop their bars first when they don't fit.
   pillsWidth(list, bars) {
-    return list.reduce((sum, { view }) => sum + 52 + (bars ? PILL_BAR_W + 8 : 0)
+    return list.reduce((sum, { view }) => sum + 58 + (bars ? PILL_BAR_W + 9 : 0)
       + view.reading.windows.reduce((a, w) => a + 34 + (view.reading.windows.length > 1 ? 8 * w.short.length + 16 : 0), 0), 0);
   }
 
@@ -137,13 +137,13 @@ export default class AgentQuota extends View {
 
   card(rows, t) {
     const at = now(), reading = Boolean(shared(READING)), cooling = at - (shared(FORCED) ?? 0) < COOLDOWN;
-    const body = v_flex().id("aq-card").w(CARD_W).p(16).gap(16).rounded(10).border(1).border_color(t.border).bg(t.popover).shadow_lg()
+    const body = v_flex().id("aq-card").w(CARD_W).px(18).py(14).gap(12).rounded(10).border(1).border_color(t.border).bg(t.popover).shadow_lg()
       .text_size(14.5).text_color(t.foreground);
     if (!rows.length) body.child(div().text_color(t.dim).child(reading ? "Reading usage…" : "None of Claude, Codex, OpenCode or gh is installed."));
     for (const { p, view } of rows) body.child(this.section(p, view, at, t));
-    return body.child(h_flex().gap(8).items_center().pt(4)
+    return body.child(h_flex().gap(8).items_center().pt(2)
       .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child("Read through each tool's own CLI."))
-      .child(div().id("aq-refresh").size(28).rounded(6).flex().items_center().justify_center()
+      .child(div().id("aq-refresh").size(26).rounded(6).flex().items_center().justify_center()
         .tooltip(reading ? "Reading…" : cooling ? "Just refreshed" : "Refresh now")
         .when(!reading && !cooling, (e) => e.cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => { this.refresh(cx); cx.notify(); }))
         .child(svg(`mods/${MOD}/icons/refresh.svg`).size(16).text_color(reading || cooling ? t.dim : t.muted).when(reading, (e) => e.spin(900)))));
@@ -158,7 +158,7 @@ export default class AgentQuota extends View {
       .when(plan != null, (e) => e.child(div().flex_none().px(6).rounded(4).bg(t.raised).text_size(11.5).text_color(t.accent).child(plan)))
       .child(div().flex_1())
       .when(status != null, (e) => e.child(div().min_w(0).truncate().text_size(12.5).text_color(view.stale ? color("hot") : t.dim).child(status)));
-    const box = v_flex().gap(8).child(head);
+    const box = v_flex().gap(7).child(head);
     if (r.status !== "ok") return box.child(div().text_size(13).text_color(r.status === "error" ? color("hot") : t.dim).child(r.message));
     for (const w of r.windows) box.child(this.line(w, at, t));
     const top = tightest(r.windows, at), says = top && forecastText(top, at);
@@ -173,7 +173,7 @@ export default class AgentQuota extends View {
       .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(w.label))
       .child(meter(CARD_BAR_W, gone ? { used: 0 } : w, gone ? null : elapsed(w, at), t))
       .child(div().w(44).flex_none().text_right().font_semibold().text_color(gone ? t.dim : w.used >= 70 ? color(level(w.used)) : t.foreground).child(gone ? "—" : pct(w)))
-      .child(div().w(58).flex_none().text_right().text_size(12.5).text_color(t.dim).child(gone ? "reset" : duration(w.resetsAt == null ? null : w.resetsAt - at) ?? ""));
+      .child(div().w(64).flex_none().text_right().text_size(12.5).text_color(t.dim).child(gone ? "reset" : duration(w.resetsAt == null ? null : w.resetsAt - at) ?? ""));
   }
 
   render(cx) {
