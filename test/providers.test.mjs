@@ -14,7 +14,8 @@ test("claude: windows, per-model rows and the plan", () => {
     rate_limits: {
       five_hour: { utilization: 23.5, resets_at: "2026-12-07T18:00:00Z" },
       seven_day: { utilization: 41.2, resets_at: "2026-12-12T09:00:00Z" },
-      seven_day_opus: null,
+      seven_day_opus: { utilization: 78, resets_at: "2026-12-12T09:00:00Z" },
+      seven_day_sonnet: { used_percentage: 62.5, resets_at: "2026-12-12T09:00:00Z" },
       model_scoped: [{ display_name: "Fable", utilization: 5, resets_at: "2026-12-12T09:00:00Z" }],
     },
   } } });
@@ -24,6 +25,8 @@ test("claude: windows, per-model rows and the plan", () => {
   assert.deepEqual(brief(r), [
     ["five_hour", "5h", 23.5, 1796666400, 18000],
     ["seven_day", "wk", 41.2, 1797066000, 604800],
+    ["seven_day_opus", "Opus", 78, 1797066000, 604800],
+    ["seven_day_sonnet", "Sonnet", 62.5, 1797066000, 604800],
     ["model:Fable", "Fable", 5, 1797066000, 604800],
   ]);
 });

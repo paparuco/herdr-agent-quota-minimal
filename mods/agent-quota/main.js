@@ -6,7 +6,7 @@
 // so the tool signs in itself. Parsing and the numbers are pure (lib/, providers/)
 // and tested in plain Node.
 import { View, div, image, svg } from "gpui-kit";
-import { HoverCard, h_flex, v_flex } from "gpui-base";
+import { HoverCard, ScrollHandle, h_flex, v_flex } from "gpui-base";
 import { exec, theme, props, shared, setShared, appHome, settings } from "herdr";
 import { PROVIDERS } from "./providers/index.js";
 import { fail, missing, level, duration, ago, expired, elapsed, forecastText, tightest, isDue, remember, shown } from "./lib/quota.js";
@@ -21,6 +21,7 @@ const COOLDOWN = 20;                     // s between Refresh presses
 const CARD_W = 440;
 const CARD_BAR_W = 128;
 const PILL_BAR_W = 52;
+const PILL_GAP = 8;
 
 // GitHub's green, amber and red: brighter than most themes' pastels.
 const COLORS = {
@@ -49,6 +50,7 @@ function meter(width, w, tick, t) {
 export default class AgentQuota extends View {
   init(_props, cx) {
     this.width = 0;
+    this.scroll = ScrollHandle.new();
     // opencode.ai asks background requests for a stable install id.
     this.install = localStorage.getItem("install") ?? `agent-quota-${Math.random().toString(36).slice(2, 12)}`;
     localStorage.setItem("install", this.install);
@@ -129,8 +131,9 @@ export default class AgentQuota extends View {
 
   // Rough width of the pills, to drop their bars first when they don't fit.
   pillsWidth(list, bars) {
-    return list.reduce((sum, { view }) => sum + 58 + (bars ? PILL_BAR_W + 9 : 0)
-      + view.reading.windows.reduce((a, w) => a + 34 + (view.reading.windows.length > 1 ? 8 * w.short.length + 16 : 0), 0), 0);
+    return Math.max(0, list.length - 1) * PILL_GAP
+      + list.reduce((sum, { view }) => sum + 58 + (bars ? PILL_BAR_W + 9 : 0)
+        + view.reading.windows.reduce((a, w) => a + 34 + (view.reading.windows.length > 1 ? 8 * w.short.length + 16 : 0), 0), 0);
   }
 
   // ---- the card ----
@@ -181,11 +184,15 @@ export default class AgentQuota extends View {
     // `"view": "card"`: the details on their own, for a panel or a pane.
     if (props()?.view === "card") return div().id("aq-root").size_full().p(12).bg(t.background).child(this.card(rows, t));
     const right = props()?.align === "right";
-    const bars = this.pillsWidth(on, true) <= this.width - 24;
-    const pills = h_flex().id("aq-pills").gap(8).items_center().flex_none()
+    const available = Math.max(0, this.width / (settings().zoom ?? 1) - 24);
+    const bars = this.pillsWidth(on, true) <= available;
+    const fits = bars || this.pillsWidth(on, false) <= available;
+    const pills = h_flex().id("aq-pills").w(available).min_w(0).h(22).gap(PILL_GAP)
+      .overflow_x_scroll().track_scroll(this.scroll)
+      .when(right && fits, (e) => e.justify_end())
       .when(on.length === 0, (e) => e.child(div().text_color(t.dim).child("AI usage")))
       .children(on.map(({ p, view }) => this.pill(p, view, bars, t)));
-    return h_flex().id("aq-root").size_full().px(12).items_center().when(right, (e) => e.justify_end())
+    return h_flex().id("aq-root").size_full().px(12).items_center()
       .bg(t.chrome).border_t(1).border_color(t.border).text_size(13.5).text_color(t.muted)
       .on_size_change((size, cx) => { this.width = size.width; cx.notify(); })
       .child(HoverCard.new("aq-hover").anchor(right ? "bottom_right" : "bottom_left").open_delay(300).close_delay(300)
