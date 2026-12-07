@@ -2,15 +2,15 @@
 
 **Your AI limits, without another dashboard.**
 
-A small status-bar mod for [Herdr](https://herdr.dev). Supports Claude, Codex, OpenCode Go, and GitHub Copilot.
+A minimal status-bar mod for [Herdr](https://herdr.dev). Claude, Codex, OpenCode Go, and GitHub Copilot—together in one row.
 
-<img src="docs/usage-bar.png" alt="Claude’s multiple quota windows alongside Codex, OpenCode Go, and Copilot in Herdr" width="840">
+<img src="docs/usage-bar.png" alt="Claude’s multiple quota windows alongside Codex, OpenCode Go, and Copilot in Herdr" width="100%">
 
-*Demo readings from the real mod in an isolated Herdr window.*
+*Demo data. Percentages show quota used.*
 
-- **At a glance:** one pill per provider, with every quota window labelled.
-- **On hover:** every quota window, reset time, and a pace forecast when available.
-- **Out of the way:** providers without quota data stay off the bar.
+- **All your limits:** every quota window, including Claude’s per-model limits.
+- **Wide, not tall:** fills the available horizontal space while keeping a compact height.
+- **No clutter:** providers without quota data stay hidden.
 
 ## Install
 
@@ -21,6 +21,8 @@ git clone https://github.com/paparuco/herdr-agent-quota-minimal.git
 cd herdr-agent-quota-minimal
 ./install.sh
 ```
+
+## Layout
 
 Add this block to your layout’s status row:
 
@@ -34,11 +36,13 @@ Add this block to your layout’s status row:
 }
 ```
 
-Give sibling controls fixed `size.px` widths and keep this as the row’s only weighted block. It takes all remaining width.
+Give the other blocks in that row fixed `size.px` widths. Leave `agent-quota` as the only block with `size.weight`.
 
-Hover over a pill for details. Click the refresh icon in the card to read usage again.
+## Usage
 
-On smaller windows, meters give way first. Scroll horizontally with a trackpad or Shift+mouse wheel to reach the remaining quotas.
+Hover over a pill for reset times and usage forecasts. Click the refresh icon in the card to fetch usage again.
+
+Meters hide first on smaller windows. Scroll horizontally with a trackpad or Shift+mouse wheel to reach the remaining quotas.
 
 **Update:** run `git pull && ./install.sh` from the checkout.
 
