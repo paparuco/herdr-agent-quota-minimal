@@ -1,6 +1,6 @@
-// Agent Quota: how much of each AI plan you've used (Claude, Codex, OpenCode Go and
-// GitHub Copilot), as one pill per tool in a status bar, with a hover card of every
-// limit, when it resets and where the current pace leads.
+// Agent Quota: one chosen quota per AI provider in the status bar.
+// The details card shows every limit and lets users choose their bar quota.
+// Readings and per-provider choices are shared by every copy of the mod.
 //
 // Each tool is read by a small helper (helpers/*.sh) that asks the tool's own CLI,
 // so the tool signs in itself. Parsing and the numbers are pure (lib/, providers/)
@@ -9,16 +9,17 @@ import { View, div, image, svg } from "gpui-kit";
 import { HoverCard, ScrollHandle, h_flex, v_flex } from "gpui-base";
 import { exec, theme, props, shared, setShared, appHome, settings } from "herdr";
 import { PROVIDERS } from "./providers/index.js";
-import { fail, missing, level, duration, ago, expired, elapsed, forecastText, tightest, isDue, remember, shown } from "./lib/quota.js";
+import { HOUR, fail, missing, level, duration, ago, expired, elapsed, forecastText, tightest, isDue, remember, shown } from "./lib/quota.js";
 
 const MOD = "agent-quota";
 const READINGS = "agent-quota.readings"; // every copy shares the readings…
 const READING = "agent-quota.reading";   // …and who is reading now (seconds), so one copy asks
 const FORCED = "agent-quota.forced";     // when Refresh last ran, for its cooldown
+const CHOICES = "agent-quota.selected";  // the saved window id for each provider
 const TICK = 30 * 1000;                  // ms between checks for a stale reading
 const HELPER_TIMEOUT = 45 * 1000;        // ms
 const COOLDOWN = 20;                     // s between Refresh presses
-const CARD_W = 440;
+const CARD_W = 472;
 const CARD_BAR_W = 128;
 const PILL_BAR_W = 52;
 const PILL_GAP = 8;
@@ -33,8 +34,17 @@ const color = (lvl) => COLORS[settings().dark === false ? "light" : "dark"][lvl]
 const now = () => Math.floor(Date.now() / 1000);
 const readings = () => shared(READINGS) ?? {};
 const pct = (w) => `${Math.round(w.used)}%`;
-const inBar = (p, w) => p.id !== "claude" || w.id === "five_hour";
+const DEFAULT_WINDOWS = { claude: "five_hour", opencode: "rolling", copilot: "premium_interactions" };
 const planName = (p) => (p ? String(p).replace(/^(claude|individual)_/, "").replace(/[_-]+/g, " ").replace(/^\w/, (c) => c.toUpperCase()) : null);
+
+function selectedWindow(p, windows, choices) {
+  const wanted = choices?.[p.id];
+  const chosen = wanted == null ? null : windows.find((w) => w.id === wanted);
+  if (chosen) return chosen;
+  const id = DEFAULT_WINDOWS[p.id];
+  const fallback = id ? windows.find((w) => w.id === id) : windows.find((w) => w.period === 5 * HOUR);
+  return fallback ?? (p.id === "copilot" ? windows[0] : null);
+}
 
 function icon(p, size, t) {
   return p.tint ? svg(p.icon).size(size).flex_none().text_color(t.foreground) : image(p.icon).size(size).flex_none();
@@ -111,51 +121,42 @@ export default class AgentQuota extends View {
 
   // ---- the bar ----
 
-  pill(p, view, bars, t) {
-    const at = now(), windows = view.reading.windows;
-    const top = p.id === "claude" ? windows.find((w) => inBar(p, w) && !expired(w, at)) : tightest(windows, at);
-    const parts = [];
-    windows.forEach((w) => {
-      if (!inBar(p, w)) return;
-      if (parts.length) parts.push(div().text_color(t.dim).child("·"));
-      const gone = expired(w, at);
-      parts.push(h_flex().gap(5).items_center().whitespace_nowrap()
-        .child(div().font_semibold().text_color(gone ? t.dim : w.used >= 70 ? color(level(w.used)) : t.foreground).child(gone ? "—" : pct(w)))
-        // Always name Claude's 5-hour limit; other single-window providers need no label.
-        .when((p.id === "claude" || windows.length > 1) && w.short !== "", (e) => e.child(div().text_size(12).text_color(t.dim).child(w.short))));
-    });
+  pill(p, view, w, bars, t) {
+    const gone = expired(w, now());
     return h_flex().id(`aq-${p.id}`).h(22).px(12).gap(9).items_center().flex_none().rounded_full().bg(t.raised)
       .opacity(view.stale ? 0.6 : 1)
       .child(icon(p, 16, t))
       .when(view.stale, (e) => e.child(div().size(6).rounded_full().bg(color("hot"))))
-      .when(bars && top != null, (e) => e.child(meter(PILL_BAR_W, top, null, t)))
-      .child(h_flex().gap(7).items_center().children(parts));
+      .when(bars && !gone, (e) => e.child(meter(PILL_BAR_W, w, null, t)))
+      .child(h_flex().gap(5).items_center().whitespace_nowrap()
+        .child(div().font_semibold().text_color(gone ? t.dim : w.used >= 70 ? color(level(w.used)) : t.foreground).child(gone ? "—" : pct(w)))
+        .when(w.short !== "", (e) => e.child(div().text_size(12).text_color(t.dim).child(w.short))));
   }
 
   // Rough width of the pills, to drop their bars first when they don't fit.
   pillsWidth(list, bars) {
     return Math.max(0, list.length - 1) * PILL_GAP
-      + list.reduce((sum, { p, view }) => sum + 58 + (bars ? PILL_BAR_W + 9 : 0)
-        + view.reading.windows.reduce((a, w) => inBar(p, w) ? a + 34 + (p.id === "claude" || view.reading.windows.length > 1 ? 8 * w.short.length + 16 : 0) : a, 0), 0);
+      + list.reduce((sum, { window }) => sum + 58 + (bars ? PILL_BAR_W + 9 : 0)
+        + 34 + (window.short !== "" ? 8 * window.short.length + 16 : 0), 0);
   }
 
   // ---- the card ----
 
-  card(rows, t) {
+  card(rows, t, choices) {
     const at = now(), reading = Boolean(shared(READING)), cooling = at - (shared(FORCED) ?? 0) < COOLDOWN;
     const body = v_flex().id("aq-card").w(CARD_W).px(18).py(14).gap(12).rounded(10).border(1).border_color(t.border).bg(t.popover).shadow_lg()
       .text_size(14.5).text_color(t.foreground);
     if (!rows.length) body.child(div().text_color(t.dim).child(reading ? "Reading usage…" : "None of Claude, Codex, OpenCode or gh is installed."));
-    for (const { p, view } of rows) body.child(this.section(p, view, at, t));
+    for (const { p, view } of rows) body.child(this.section(p, view, at, t, choices));
     return body.child(h_flex().gap(8).items_center().pt(2)
-      .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child("Read through each tool's own CLI."))
+      .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child("Click a quota to show it on the bar."))
       .child(div().id("aq-refresh").size(26).rounded(6).flex().items_center().justify_center()
         .tooltip(reading ? "Reading…" : cooling ? "Just refreshed" : "Refresh now")
         .when(!reading && !cooling, (e) => e.cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => { this.refresh(cx); cx.notify(); }))
         .child(svg(`mods/${MOD}/icons/refresh.svg`).size(16).text_color(reading || cooling ? t.dim : t.muted).when(reading, (e) => e.spin(900)))));
   }
 
-  section(p, view, at, t) {
+  section(p, view, at, t, choices) {
     const r = view.reading, plan = planName(r.plan);
     const status = view.stale ? view.error : r.status === "ok" ? `updated ${ago(view.at, at)}` : null;
     const head = h_flex().gap(8).items_center()
@@ -166,16 +167,29 @@ export default class AgentQuota extends View {
       .when(status != null, (e) => e.child(div().min_w(0).truncate().text_size(12.5).text_color(view.stale ? color("hot") : t.dim).child(status)));
     const box = v_flex().gap(7).child(head);
     if (r.status !== "ok") return box.child(div().text_size(13).text_color(r.status === "error" ? color("hot") : t.dim).child(r.message));
-    for (const w of r.windows) box.child(this.line(w, at, t));
+    const selected = selectedWindow(p, r.windows, choices);
+    for (const w of r.windows) box.child(this.line(p, w, at, t, selected?.id === w.id));
     const top = tightest(r.windows, at), says = top && forecastText(top, at);
     return box
       .when(says != null, (e) => e.child(div().text_size(12.5).text_color(top.used >= 70 ? color(level(top.used)) : t.dim).child(windowsSay(r.windows, top, says))))
       .when(r.note != null, (e) => e.child(div().text_size(12.5).text_color(t.dim).child(r.note)));
   }
 
-  line(w, at, t) {
+  select(p, w) {
+    const choices = shared(CHOICES);
+    if (choices?.[p.id] === w.id) return;
+    setShared(CHOICES, { ...choices, [p.id]: w.id });
+  }
+
+  line(p, w, at, t, selected) {
     const gone = expired(w, at);
-    return h_flex().gap(9).items_center()
+    return h_flex().id(`aq-select-${p.id}-${w.id}`).gap(9).items_center().rounded(4).cursor_pointer()
+      .tooltip(`${w.label}: ${selected ? "Shown on the bar" : "Click to show on the bar"}`)
+      .when(selected, (e) => e.bg(t.raised))
+      .hover((s) => s.bg(t.hover)).on_click(() => this.select(p, w))
+      .child(div().size(12).flex_none().rounded_full().border(1).border_color(selected ? t.accent : t.dim)
+        .flex().items_center().justify_center()
+        .when(selected, (e) => e.child(div().size(6).rounded_full().bg(t.accent))))
       .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(w.label))
       .child(meter(CARD_BAR_W, gone ? { used: 0 } : w, gone ? null : elapsed(w, at), t))
       .child(div().w(44).flex_none().text_right().font_semibold().text_color(gone ? t.dim : w.used >= 70 ? color(level(w.used)) : t.foreground).child(gone ? "—" : pct(w)))
@@ -183,9 +197,15 @@ export default class AgentQuota extends View {
   }
 
   render(cx) {
-    const t = theme(), rows = this.rows(), on = rows.filter(({ p, view }) => view.reading.status === "ok" && view.reading.windows.some((w) => inBar(p, w)));
+    const t = theme(), rows = this.rows(), choices = shared(CHOICES);
     // `"view": "card"`: the details on their own, for a panel or a pane.
-    if (props()?.view === "card") return div().id("aq-root").size_full().p(12).bg(t.background).child(this.card(rows, t));
+    if (props()?.view === "card") return div().id("aq-root").size_full().p(12).bg(t.background).child(this.card(rows, t, choices));
+    const on = [];
+    for (const { p, view } of rows) {
+      if (view.reading.status !== "ok") continue;
+      const window = selectedWindow(p, view.reading.windows, choices);
+      if (window) on.push({ p, view, window });
+    }
     const right = props()?.align === "right";
     const available = Math.max(0, this.width / (settings().zoom ?? 1) - 24);
     const bars = this.pillsWidth(on, true) <= available;
@@ -194,13 +214,13 @@ export default class AgentQuota extends View {
       .overflow_x_scroll().track_scroll(this.scroll)
       .when(right && fits, (e) => e.justify_end())
       .when(on.length === 0, (e) => e.child(div().text_color(t.dim).child("AI usage")))
-      .children(on.map(({ p, view }) => this.pill(p, view, bars, t)));
+      .children(on.map(({ p, view, window }) => this.pill(p, view, window, bars, t)));
     return h_flex().id("aq-root").size_full().px(12).items_center()
       .bg(t.chrome).border_t(1).border_color(t.border).text_size(13.5).text_color(t.muted)
       .on_size_change((size, cx) => { this.width = size.width; cx.notify(); })
       .child(HoverCard.new("aq-hover").anchor(right ? "bottom_right" : "bottom_left").open_delay(300).close_delay(300)
         .trigger(pills)
-        .content(this.card(rows, t)));
+        .content(this.card(rows, t, choices)));
   }
 }
 
