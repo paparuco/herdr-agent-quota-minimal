@@ -1,14 +1,20 @@
 # Agent Quota Minimal
 
-AI plan usage, quietly in your Herdr status bar.
+**Your AI limits, without another dashboard.**
 
-Claude · Codex · OpenCode Go · GitHub Copilot
+A small status-bar mod for [Herdr](https://herdr.dev). Supports Claude, Codex, OpenCode Go, and GitHub Copilot.
 
-<img src="docs/usage-bar.png" alt="Copilot usage at 35% in Herdr’s bottom-right status bar" width="280">
+<img src="docs/usage-bar.png" alt="The compact Copilot status pill beside its quota details in Herdr" width="840">
+
+*Real Copilot usage in Herdr. Details captured using the built-in card view.*
+
+- **At a glance:** compact pills with usage percentages and small meters.
+- **On hover:** every quota window, reset time, and a pace forecast when available.
+- **Out of the way:** providers without quota data stay off the bar.
 
 ## Install
 
-Requires [Herdr](https://herdr.dev) and the CLI for each provider you use.
+Start Herdr and sign in through the CLI of each provider you use.
 
 ```sh
 git clone https://github.com/paparuco/herdr-agent-quota-minimal.git
@@ -16,13 +22,20 @@ cd herdr-agent-quota-minimal
 ./install.sh
 ```
 
-Sign in through each provider’s CLI. Providers without quota data stay hidden.
+Add this block to your layout’s status row:
 
-## Use
+```json
+{
+  "id": "agent-quota",
+  "type": "block",
+  "content": { "mod": "agent-quota", "props": { "align": "right" } },
+  "size": { "weight": 1 }
+}
+```
 
-Add `agent-quota` to your Herdr status-bar layout. Set its props to `{ "align": "right" }` to align the pills to the right.
+Hover over a pill for details. Click the refresh icon in the card to read usage again.
 
-Hover over a pill to see all limits and reset times.
+**Update:** run `git pull && ./install.sh` from the checkout.
 
 ## Test
 
