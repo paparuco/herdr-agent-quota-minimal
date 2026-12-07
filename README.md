@@ -1,22 +1,28 @@
-# Agent Quota
+# Agent Quota Minimal
 
-A herdr mod that shows how much of your AI plan limits you've used: Claude, Codex, OpenCode Go and GitHub Copilot.
+AI plan usage, quietly in your Herdr status bar.
 
-Hover over the pill in the status bar to see every limit and when it resets.
+Claude · Codex · OpenCode Go · GitHub Copilot
 
-![Agent Quota's pill in herdr's status bar, showing GitHub Copilot at 35%](docs/usage-bar.png)
+<img src="docs/usage-bar.png" alt="Copilot usage at 35% in Herdr’s bottom-right status bar" width="280">
 
 ## Install
 
+Requires [Herdr](https://herdr.dev) and the CLI for each provider you use.
+
 ```sh
+git clone https://github.com/paparuco/herdr-agent-quota-minimal.git
+cd herdr-agent-quota-minimal
 ./install.sh
 ```
 
-Sign in to each tool you use with its own CLI (`claude`, `codex login`, `opencode auth login`, `gh auth login`). Tools you don't use are hidden.
+Sign in through each provider’s CLI. Providers without quota data stay hidden.
 
-## Options
+## Use
 
-- `align: "right"`: put the bar on the right.
+Add `agent-quota` to your Herdr status-bar layout. Set its props to `{ "align": "right" }` to align the pills to the right.
+
+Hover over a pill to see all limits and reset times.
 
 ## Test
 

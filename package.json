@@ -1,5 +1,5 @@
 {
-  "name": "herdr-agent-quota",
+  "name": "herdr-agent-quota-minimal",
   "private": true,
   "type": "module",
   "scripts": { "test": "node --test" }
