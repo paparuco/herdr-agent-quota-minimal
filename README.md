@@ -4,11 +4,11 @@
 
 A minimal status-bar mod for [Herdr](https://herdr.dev). Claude, Codex, OpenCode Go, and GitHub Copilot—together in one row.
 
-<img src="docs/usage-bar.png" alt="Claude’s multiple quota windows alongside Codex, OpenCode Go, and Copilot in Herdr" width="100%">
+<img src="docs/usage-bar.png" alt="Claude’s 5-hour usage in the status bar, with full quotas, reset times, and forecasts in the details card" width="100%">
 
 *Demo data. Percentages show quota used.*
 
-- **All your limits:** every quota window, including Claude’s per-model limits.
+- **Quick look:** Claude’s 5-hour usage and the quota windows of your other providers.
 - **Wide, not tall:** fills the available horizontal space while keeping a compact height.
 - **No clutter:** providers without quota data stay hidden.
 
@@ -40,7 +40,7 @@ Give the other blocks in that row fixed `size.px` widths. Leave `agent-quota` as
 
 ## Usage
 
-Hover over a pill for reset times and usage forecasts. Click the refresh icon in the card to fetch usage again.
+Hover over a pill for all quotas, reset times, and usage forecasts—including Claude’s weekly and per-model limits. Click the refresh icon in the card to fetch usage again.
 
 Meters hide first on smaller windows. Scroll horizontally with a trackpad or Shift+mouse wheel to reach the remaining quotas.
 

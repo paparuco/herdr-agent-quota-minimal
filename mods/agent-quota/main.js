@@ -33,6 +33,7 @@ const color = (lvl) => COLORS[settings().dark === false ? "light" : "dark"][lvl]
 const now = () => Math.floor(Date.now() / 1000);
 const readings = () => shared(READINGS) ?? {};
 const pct = (w) => `${Math.round(w.used)}%`;
+const inBar = (p, w) => p.id !== "claude" || w.id === "five_hour";
 const planName = (p) => (p ? String(p).replace(/^(claude|individual)_/, "").replace(/[_-]+/g, " ").replace(/^\w/, (c) => c.toUpperCase()) : null);
 
 function icon(p, size, t) {
@@ -111,15 +112,17 @@ export default class AgentQuota extends View {
   // ---- the bar ----
 
   pill(p, view, bars, t) {
-    const at = now(), windows = view.reading.windows, top = tightest(windows, at);
+    const at = now(), windows = view.reading.windows;
+    const top = p.id === "claude" ? windows.find((w) => inBar(p, w) && !expired(w, at)) : tightest(windows, at);
     const parts = [];
-    windows.forEach((w, i) => {
-      if (i > 0) parts.push(div().text_color(t.dim).child("·"));
+    windows.forEach((w) => {
+      if (!inBar(p, w)) return;
+      if (parts.length) parts.push(div().text_color(t.dim).child("·"));
       const gone = expired(w, at);
       parts.push(h_flex().gap(5).items_center().whitespace_nowrap()
         .child(div().font_semibold().text_color(gone ? t.dim : w.used >= 70 ? color(level(w.used)) : t.foreground).child(gone ? "—" : pct(w)))
-        // One window needs no name: there's nothing to tell it from.
-        .when(windows.length > 1 && w.short !== "", (e) => e.child(div().text_size(12).text_color(t.dim).child(w.short))));
+        // Always name Claude's 5-hour limit; other single-window providers need no label.
+        .when((p.id === "claude" || windows.length > 1) && w.short !== "", (e) => e.child(div().text_size(12).text_color(t.dim).child(w.short))));
     });
     return h_flex().id(`aq-${p.id}`).h(22).px(12).gap(9).items_center().flex_none().rounded_full().bg(t.raised)
       .opacity(view.stale ? 0.6 : 1)
@@ -132,8 +135,8 @@ export default class AgentQuota extends View {
   // Rough width of the pills, to drop their bars first when they don't fit.
   pillsWidth(list, bars) {
     return Math.max(0, list.length - 1) * PILL_GAP
-      + list.reduce((sum, { view }) => sum + 58 + (bars ? PILL_BAR_W + 9 : 0)
-        + view.reading.windows.reduce((a, w) => a + 34 + (view.reading.windows.length > 1 ? 8 * w.short.length + 16 : 0), 0), 0);
+      + list.reduce((sum, { p, view }) => sum + 58 + (bars ? PILL_BAR_W + 9 : 0)
+        + view.reading.windows.reduce((a, w) => inBar(p, w) ? a + 34 + (p.id === "claude" || view.reading.windows.length > 1 ? 8 * w.short.length + 16 : 0) : a, 0), 0);
   }
 
   // ---- the card ----
@@ -180,7 +183,7 @@ export default class AgentQuota extends View {
   }
 
   render(cx) {
-    const t = theme(), rows = this.rows(), on = rows.filter(({ view }) => view.reading.status === "ok" && view.reading.windows.length);
+    const t = theme(), rows = this.rows(), on = rows.filter(({ p, view }) => view.reading.status === "ok" && view.reading.windows.some((w) => inBar(p, w)));
     // `"view": "card"`: the details on their own, for a panel or a pane.
     if (props()?.view === "card") return div().id("aq-root").size_full().p(12).bg(t.background).child(this.card(rows, t));
     const right = props()?.align === "right";
